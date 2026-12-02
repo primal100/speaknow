@@ -35,7 +35,7 @@ class GeminiLiveService(BaseAIService):
     @classmethod
     def set_default_config_options_on_change(cls) -> dict[str, Any]:
         return {
-            'model': "gemini-3.8-live",
+            'model': "gemini-4-live",
             'api_key_env': "GEMINI_API_KEY",
             'base_url': os.environ.get("GEMINI_NEXT_GEN_API_BASE_URL") or 'https://generativelanguage.googleapis.com/',
             'DISABLED': ('mode', 'transcription_model', 'audio', 'language')

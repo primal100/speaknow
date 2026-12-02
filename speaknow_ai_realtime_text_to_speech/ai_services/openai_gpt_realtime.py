@@ -35,7 +35,7 @@ class OpenAIGPTRealtime(BaseAIService):
             'model': "gpt-realtime-2.1-mini",
             'base_url': os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1",
             'api_key_env': "OPENAI_API_KEY",
-            'transcription_model': "gpt-4o-mini-transcribe",
+            'transcription_model': "gpt-live-transcribe",
         }
 
     def __init__(self, user_config: dict[str, Any]):
@@ -88,10 +88,14 @@ class OpenAIGPTRealtime(BaseAIService):
             }
 
         if self.user_config['transcription_enabled']:
-            transcription_info = {
-                "language": self.user_config['language'],
-                "model": self.user_config['transcription_model'],
-            }
+            model = self.user_config['transcription_model']
+            language = self.user_config['language']
+            transcription_info = {"model": model}
+            if model == "gpt-live-transcribe":
+                if language:
+                    transcription_info["languages"] = [language]
+            else:
+                transcription_info["language"] = language
         else:
             transcription_info = None
 

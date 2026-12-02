@@ -42,9 +42,18 @@ realtime_costs = {
         "cached_image_in": 0.08,
         "cached_audio_in": 0.30,
     },
-    # https://aistudio.google.com/docs/pricing#gemini-3.8-live
+    # https://aistudio.google.com/docs/pricing#gemini-4-live
     # Paid-tier token rates; search grounding is billed separately per request.
     # No cached-input rates are published for these Live models.
+    "gemini-4-live": {
+        "text_in": 0.75,
+        "image_in": 1.00,
+        "video_in": 1.00,
+        "audio_in": 3.00,
+        "text_out": 4.50,
+        "audio_out": 12.00,
+        "thinking": 4.50,
+    },
     "gemini-3.8-live": {
         "text_in": 0.75,
         "image_in": 1.00,

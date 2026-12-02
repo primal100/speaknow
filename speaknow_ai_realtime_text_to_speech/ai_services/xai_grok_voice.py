@@ -21,5 +21,5 @@ class XAIGrokVoice(OpenAIGPTRealtime):
             'model': "grok-voice-3.0",
             'base_url': "https://api.x.ai/v1",
             'api_key_env': "XAI_API_KEY",
-            'transcription_model': "gpt-4o-mini-transcribe",
+            'transcription_model': "grok-transcribe",
         }
