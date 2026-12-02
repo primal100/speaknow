@@ -50,6 +50,9 @@ def test_factory_selects_provider_without_opening_connection(monkeypatch, config
     service = ai_services.get_ai_service(config)
     assert type(service).__name__ == class_name
     assert service.user_config == config
+    if name == "google":
+        options = google_gemini_flash_audio.genai.Client.call_args.kwargs["http_options"]
+        assert options.api_version == "v1beta"
 
 
 def test_factory_rejects_unknown_provider(config):

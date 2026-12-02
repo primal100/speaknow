@@ -45,7 +45,8 @@ class GeminiLiveService(BaseAIService):
         super().__init__(user_config)
         self.client = genai.Client(
             api_key=os.environ[self.user_config["api_key_env"]],
-            )
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
         self.session = None
 
     async def send_audio(self, data: np.ndarray, sent_audio: bool) -> bool:

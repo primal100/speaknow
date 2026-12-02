@@ -1,15 +1,47 @@
+from rich.cells import cell_len
 from textual.app import App
 from textual import on
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.reactive import reactive
 from textual.screen import ModalScreen
+from textual.selection import Selection
+from textual.strip import Strip
 from textual.widget import Widget
-from textual.widgets import Static, Input, Label, Select, Checkbox, Button
+from textual.widgets import Static, Input, Label, Select, Checkbox, Button, RichLog
 from textual.app import ComposeResult
 from logging import Handler, LogRecord
 from .ai_services import ai_services, AI_SERVICES_SELECTION
 from typing_extensions import override
+
+
+class SelectableRichLog(RichLog):
+    """Keep RichLog formatting and expose its rendered text to Textual selection."""
+
+    def get_selection(self, selection: Selection) -> tuple[str, str]:
+        return selection.extract("\n".join(line.text for line in self.lines)), "\n"
+
+    def render_line(self, y: int) -> Strip:
+        strip = super().render_line(y)
+        scroll_x, scroll_y = self.scroll_offset
+        line_index = y + scroll_y
+        if line_index >= len(self.lines):
+            return strip
+
+        line = self.lines[line_index]
+        selection = self.text_selection
+        span = selection.get_span(line_index) if selection is not None else None
+        if span is not None:
+            start, end = span
+            start_cell = max(0, cell_len(line.text[:start]) - scroll_x)
+            end_cell = max(0, cell_len(line.text[:end] if end >= 0 else line.text) - scroll_x)
+            style = self.screen.get_component_rich_style("screen--selection")
+            strip = Strip.join((
+                strip.crop(0, start_cell),
+                strip.crop(start_cell, end_cell).apply_style(style),
+                strip.crop(end_cell),
+            ))
+        return strip.apply_offsets(len(line.crop(0, scroll_x).text), line_index)
 
 
 class AmplitudeGraph(Widget):
@@ -81,9 +113,9 @@ class ConnectionErrorModal(ModalScreen[str]):
     """Keep connection failures visible while leaving configuration accessible."""
 
     DEFAULT_CSS = """
-    ConnectionErrorModal { align: center middle; background: $background 70%; }
-    ConnectionErrorModal > Vertical {
-        width: 72; max-width: 95%; height: auto; padding: 1 2;
+    ConnectionErrorModal { align: center top; background: transparent; }
+    ConnectionErrorModal > VerticalScroll {
+        width: 72; max-width: 95%; height: auto; max-height: 50%; padding: 1 2;
         border: thick $error; background: $surface;
     }
     ConnectionErrorModal Static { height: auto; margin-bottom: 1; }
@@ -97,7 +129,7 @@ class ConnectionErrorModal(ModalScreen[str]):
         self.message = message
 
     def compose(self) -> ComposeResult:
-        with Vertical():
+        with VerticalScroll(id="connection-error-dialog"):
             yield Static("Unable to start the voice session", markup=False)
             yield Static(self.message, markup=False)
             with Horizontal():
