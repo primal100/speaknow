@@ -4,6 +4,8 @@ import asyncio
 import logging.config
 import os
 import shutil
+import subprocess
+import sys
 from datetime import datetime
 from typing import Any
 from typing_extensions import override
@@ -26,7 +28,7 @@ from speaknow_ai_realtime_text_to_speech.directories import (APP_NAME, HOME, get
                                                              get_default_log_config_file, get_log_dir)
 from speaknow_ai_realtime_text_to_speech.widgets import (AmplitudeGraph, SessionDisplay, AudioStatusIndicator,
                                                          TextualLogMessage, TextualPaneLogHandler, ConfigModal,
-                                                         ConnectionErrorModal)
+                                                         ConnectionErrorModal, SelectableRichLog)
 from speaknow_ai_realtime_text_to_speech.connection_errors import connection_error_message
 from speaknow_ai_realtime_text_to_speech.config import ConfigManager
 from speaknow_ai_realtime_text_to_speech.utils import update_log_config
@@ -100,9 +102,24 @@ class RealtimeApp(App[None]):
                 yield Button("Config", id="config-button")
                 yield Button("Quit", id="quit-button")
             yield self.audio_devices
-            yield RichLog(id="middle-pane", wrap=True, highlight=True, markup=True)
-            yield RichLog(id="lower-middle-pane", wrap=True, highlight=True, markup=True)
-            yield RichLog(id="bottom-pane", wrap=True, highlight=True, markup=True)
+            yield SelectableRichLog(id="middle-pane", wrap=True, highlight=True, markup=True)
+            yield SelectableRichLog(id="lower-middle-pane", wrap=True, highlight=True, markup=True)
+            yield SelectableRichLog(id="bottom-pane", wrap=True, highlight=True, markup=True)
+
+    @override
+    def copy_to_clipboard(self, text: str) -> None:
+        super().copy_to_clipboard(text)
+        if sys.platform == "win32" and not self.is_headless:
+            # Windows consoles can ignore the clipboard escape sequence used by Textual.
+            try:
+                subprocess.run(
+                    [os.path.join(os.environ["SystemRoot"], "System32", "clip.exe")],
+                    input=text.encode("utf-16"),
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    check=True,
+                )
+            except (OSError, subprocess.CalledProcessError):
+                log.debug("Windows clipboard command failed", exc_info=True)
 
     async def on_mount(self) -> None:
         # Attach log handler
@@ -149,7 +166,7 @@ class RealtimeApp(App[None]):
 
     async def on_textual_log_message(self, message: TextualLogMessage) -> None:
         """Receive log messages sent by the log handler and write them to the pane."""
-        pane = self.query_one("#bottom-pane", RichLog)
+        pane = self.screen_stack[0].query_one("#bottom-pane", RichLog)
         pane.write(message.text)
 
     async def handle_realtime_connection(self) -> None:

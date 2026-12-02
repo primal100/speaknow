@@ -217,6 +217,12 @@ async def test_launch_error_dialog_keeps_app_open_and_can_retry(app_module, monk
         await pilot.pause()
         assert isinstance(app.screen, app_module.ConnectionErrorModal)
         assert app.connection_cancelled.is_set()
+        log_pane = app.screen_stack[0].query_one("#bottom-pane", app_module.RichLog)
+        dialog = app.screen.query_one("#connection-error-dialog")
+        assert dialog.region.bottom <= log_pane.region.y
+        app.post_message(app_module.TextualLogMessage("Log entry while the error is open"))
+        await pilot.pause()
+        assert any("Log entry while the error is open" in line.text for line in log_pane.lines)
         if missing_key:
             assert "OPENAI_API_KEY" in app.screen.message
             factory.assert_not_called()
@@ -229,6 +235,25 @@ async def test_launch_error_dialog_keeps_app_open_and_can_retry(app_module, monk
         assert app.session_updated.is_set()
 
 
+async def test_drag_selection_copies_formatted_log_and_transcripts(app_module, monkeypatch):
+    monkeypatch.setattr(app_module, "AudioPlayerAsync", Mock())
+    monkeypatch.setattr(app_module.RealtimeApp, "restart_workers", AsyncMock())
+    monkeypatch.setattr(app_module.RealtimeApp, "on_mount", AsyncMock())
+    app = app_module.RealtimeApp()
+    async with app.run_test(size=(80, 30)) as pilot:
+        for pane_id in ("middle-pane", "lower-middle-pane", "bottom-pane"):
+            pane = app.query_one(f"#{pane_id}", app_module.RichLog)
+            pane.write("[bold]Copy[/bold] this")
+            await pilot.pause()
+            await pilot.mouse_down(pane, offset=(1, 1))
+            await pilot.hover(pane, offset=(4, 1))
+            await pilot.mouse_up(pane, offset=(4, 1))
+            await pilot.press("ctrl+c")
+            assert app.clipboard == "Copy"
+            app.clear_selection()
+            app.copy_to_clipboard("")
+
+
 @pytest.mark.parametrize("status", [401, 403, 429])
 def test_error_message_explains_status_without_leaking_credentials(config, status):
     from speaknow_ai_realtime_text_to_speech.connection_errors import connection_error_message
@@ -238,3 +263,19 @@ def test_error_message_explains_status_without_leaking_credentials(config, statu
     message = connection_error_message(error, config)
     assert "secret-api-key" not in message
     assert ("Authentication" if status != 429 else "quota") in message
+
+
+def test_websocket_404_explains_handshake_without_exposing_response_body(config):
+    from websockets.datastructures import Headers
+    from websockets.exceptions import InvalidStatus
+    from websockets.http11 import Response
+
+    from speaknow_ai_realtime_text_to_speech.connection_errors import connection_error_message
+
+    response = Response(404, "Not Found", Headers(), b"private provider response")
+    message = connection_error_message(InvalidStatus(response), {**config, "ai_service": "google"})
+
+    assert "WebSocket handshake (HTTP 404 Not Found)" in message
+    assert "before SpeakNow could send the model selection" in message
+    assert "private provider response" not in message
+    assert "model selection" not in connection_error_message(InvalidStatus(response), config)

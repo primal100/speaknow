@@ -50,6 +50,9 @@ def test_factory_selects_provider_without_opening_connection(monkeypatch, config
     service = ai_services.get_ai_service(config)
     assert type(service).__name__ == class_name
     assert service.user_config == config
+    if name == "google":
+        options = google_gemini_flash_audio.genai.Client.call_args.kwargs["http_options"]
+        assert options.api_version == "v1beta"
 
 
 def test_factory_rejects_unknown_provider(config):
@@ -67,12 +70,16 @@ def test_factory_rejects_unknown_provider(config):
 @pytest.mark.parametrize("transcription", [False, True])
 async def test_session_configuration_matches_user_settings(openai_service, mode, expected, transcription):
     service = openai_service
-    service.user_config.update(mode=mode, transcription_enabled=transcription)
+    service.user_config.update(
+        mode=mode,
+        transcription_enabled=transcription,
+        transcription_model=service.set_default_config_options_on_change()["transcription_model"],
+    )
     connection, events = await receive(service)
     sent = connection.session.update.call_args.kwargs["session"]
     assert sent["audio"]["input"]["turn_detection"] == expected
     assert sent["audio"]["input"]["transcription"] == (
-        {"language": "en", "model": service.user_config["transcription_model"]} if transcription else None
+        {"languages": ["en"], "model": "gpt-live-transcribe"} if transcription else None
     )
     assert sent["instructions"] == service.user_config["prompt"]
     assert sent["output_modalities"] == service.user_config["output_modalities"]

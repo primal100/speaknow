@@ -60,4 +60,4 @@ def test_saved_realtime_service_keeps_its_model_defaults():
     manager.save({"ai_service": "openai"})
     config = manager.load()
     assert config["model"] == "gpt-realtime-2.1-mini"
-    assert config["transcription_model"] == "gpt-4o-mini-transcribe"
+    assert config["transcription_model"] == "gpt-live-transcribe"
