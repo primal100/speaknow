@@ -115,6 +115,13 @@ Server VAD and uses periods of silence to automatically chunk the audio.
 Semantic VAD  uses a semantic classifier to detect when the user has finished speaking, based on the words they have uttered.
 This setting will be ignored in Gemini which uses it's default VAD mechanism only.
 
+### Google Gemini & Gemini Live Duplex
+
+Set `GEMINI_API_KEY`, open Settings (`C`), and select either:
+
+* **Google Gemini** (`google`): Defaults to `gemini-live-1` over the `v1beta` `BidiGenerateContent` Live API with token-based cost tracking. Earlier Live models such as `gemini-4-live` remain supported.
+* **Google Gemini Live Duplex** (`google_duplex`): Defaults to `gemini-live-duplex-1` (alias `gemini-live-1-duplex` is also accepted, and entering either model under **Google Gemini** automatically routes to this service). Requires `google-genai>=3.11.0` and uses Google's `v1beta` Live Interactions API with 16 kHz resampled PCM input, continuous silence keepalive during pauses to prevent the 60-second idle timeout, and session-time cost tracking ($0.09/min audio-only). Use headphones or system echo cancellation (AEC) since full-duplex listening stays active while the model speaks.
+
 ### ElevenLabs Realtime
 
 Set `ELEVENLABS_API_KEY`, open Settings (`C`), and select **ElevenLabs Realtime**.

@@ -26,7 +26,7 @@ def connection_error_message(error: Exception, config: dict) -> str:
     if status == 404 and isinstance(error, InvalidStatus):
         gemini_detail = (
             "The connection closed before SpeakNow could send the model selection. "
-            if config.get("ai_service") == "google"
+            if config.get("ai_service") in ("google", "google_duplex")
             else ""
         )
         return (
