@@ -39,13 +39,17 @@ async def receive(service, events=()):
 
 
 @pytest.mark.parametrize("name,class_name", [
-    ("openai", "OpenAIGPTRealtime"), ("google", "GeminiLiveService"), ("xai", "XAIGrokVoice"),
+    ("openai", "OpenAIGPTRealtime"), ("google", "GeminiLiveService"),
+    ("google_duplex", "GeminiLiveDuplexService"), ("xai", "XAIGrokVoice"),
 ])
 def test_factory_selects_provider_without_opening_connection(monkeypatch, config, name, class_name):
     from speaknow_ai_realtime_text_to_speech import ai_services
-    from speaknow_ai_realtime_text_to_speech.ai_services import openai_gpt_realtime, google_gemini_flash_audio
+    from speaknow_ai_realtime_text_to_speech.ai_services import (
+        openai_gpt_realtime, google_gemini_flash_audio, google_gemini_live_duplex,
+    )
     monkeypatch.setattr(openai_gpt_realtime, "AsyncOpenAI", Mock())
     monkeypatch.setattr(google_gemini_flash_audio.genai, "Client", Mock())
+    monkeypatch.setattr(google_gemini_live_duplex.genai, "Client", Mock())
     config["ai_service"] = name
     service = ai_services.get_ai_service(config)
     assert type(service).__name__ == class_name
@@ -53,6 +57,32 @@ def test_factory_selects_provider_without_opening_connection(monkeypatch, config
     if name == "google":
         options = google_gemini_flash_audio.genai.Client.call_args.kwargs["http_options"]
         assert options.api_version == "v1beta"
+    if name == "google_duplex":
+        options = google_gemini_live_duplex.genai.Client.call_args.kwargs["http_options"]
+        assert options.api_version == "v1beta"
+
+
+def test_gemini_live_default_model_and_pricing():
+    from speaknow_ai_realtime_text_to_speech.ai_services.google_gemini_flash_audio import GeminiLiveService
+    from speaknow_ai_realtime_text_to_speech.ai_services.prices import realtime_costs
+
+    defaults = GeminiLiveService.set_default_config_options_on_change()
+    assert defaults["model"] == "gemini-live-1"
+    assert realtime_costs["gemini-live-1"]["audio_in"] == 3.00
+    assert realtime_costs["gemini-live-1"]["audio_out"] == 12.00
+    assert realtime_costs["gemini-live-1"]["cached_audio_in"] == 0.15
+
+
+@pytest.mark.parametrize("model", ["gemini-live-duplex-1", "gemini-live-1-duplex"])
+def test_factory_auto_routes_gemini_duplex_models_from_google_service(monkeypatch, config, model):
+    from speaknow_ai_realtime_text_to_speech import ai_services
+    from speaknow_ai_realtime_text_to_speech.ai_services import google_gemini_live_duplex
+
+    monkeypatch.setattr(google_gemini_live_duplex.genai, "Client", Mock())
+    config.update(ai_service="google", api_key_env="GEMINI_API_KEY", model=model)
+    service = ai_services.get_ai_service(config)
+    assert type(service).__name__ == "GeminiLiveDuplexService"
+    assert service.user_config == config
 
 
 def test_factory_rejects_unknown_provider(config):

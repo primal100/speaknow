@@ -76,6 +76,18 @@ def gemini_service(monkeypatch, config):
 
 
 @pytest.fixture
+def gemini_duplex_service(monkeypatch, config):
+    from speaknow_ai_realtime_text_to_speech.ai_services import google_gemini_live_duplex
+    monkeypatch.setattr(google_gemini_live_duplex.genai, "Client", Mock())
+    config.update(
+        ai_service="google_duplex",
+        api_key_env="GEMINI_API_KEY",
+        model="gemini-live-duplex-1",
+    )
+    return google_gemini_live_duplex.GeminiLiveDuplexService(config)
+
+
+@pytest.fixture
 def app_module(monkeypatch):
     import logging.config
     # Import-time logging configuration must not replace pytest's handlers.

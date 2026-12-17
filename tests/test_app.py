@@ -98,6 +98,7 @@ async def test_recording_toggle_updates_button_status_and_manual_response(app_mo
     (True, "openai", ["text"], "Not used (text-only responses)"),
     (True, "xai", ["text"], "Not used (text-only responses)"),
     (True, "google", ["text"], "Headphones [USB]"),
+    (True, "google_duplex", ["text"], "Headphones [USB]"),
 ])
 async def test_device_display_at_automatic_recording_start(
     app_module, monkeypatch, audio_backend, play_audio, provider, modalities, expected,
@@ -265,7 +266,8 @@ def test_error_message_explains_status_without_leaking_credentials(config, statu
     assert ("Authentication" if status != 429 else "quota") in message
 
 
-def test_websocket_404_explains_handshake_without_exposing_response_body(config):
+@pytest.mark.parametrize("service_name", ["google", "google_duplex"])
+def test_websocket_404_explains_handshake_without_exposing_response_body(config, service_name):
     from websockets.datastructures import Headers
     from websockets.exceptions import InvalidStatus
     from websockets.http11 import Response
@@ -273,7 +275,7 @@ def test_websocket_404_explains_handshake_without_exposing_response_body(config)
     from speaknow_ai_realtime_text_to_speech.connection_errors import connection_error_message
 
     response = Response(404, "Not Found", Headers(), b"private provider response")
-    message = connection_error_message(InvalidStatus(response), {**config, "ai_service": "google"})
+    message = connection_error_message(InvalidStatus(response), {**config, "ai_service": service_name})
 
     assert "WebSocket handshake (HTTP 404 Not Found)" in message
     assert "before SpeakNow could send the model selection" in message
